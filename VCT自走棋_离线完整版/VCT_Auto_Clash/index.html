@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VCT 赛场自走棋 · PRO ARENA AUTO CLASH</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23ff4655'/%3E%3Cpath d='M12 14l20 28 20-28h-11L32 32 23 14z' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Teko:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="arena-bg" aria-hidden="true">
+    <div class="bg-slash bg-slash-a"></div>
+    <div class="bg-slash bg-slash-b"></div>
+    <div class="bg-grid"></div>
+    <div class="bg-vignette"></div>
+  </div>
+
+  <!-- 顶部 VCT 转播计分条 -->
+  <header class="top-hud">
+    <div class="brand-block">
+      <div class="vct-mark"><span>V</span><span class="vct-slash"></span></div>
+      <div class="brand-copy">
+        <div class="brand-kicker">VALORANT CHAMPIONS TOUR · FAN GAME</div>
+        <div class="brand-title">赛场自走棋 <span>AUTO CLASH</span></div>
+      </div>
+    </div>
+
+    <div class="score-hud">
+      <div class="hud-cell round-cell">
+        <span class="hud-label">ROUND</span>
+        <strong id="hudRound">01</strong>
+      </div>
+      <div class="hud-divider"></div>
+      <div class="hud-cell trophies-cell">
+        <span class="hud-label">冠军奖杯 <em id="hudTrophyText">0 / 10</em></span>
+        <div class="trophy-pips" id="trophyPips"></div>
+      </div>
+      <div class="hud-divider"></div>
+      <div class="hud-cell life-cell">
+        <span class="hud-label">战队赛点生命</span>
+        <div class="life-line">
+          <div class="life-bar"><i id="lifeBarFill"></i></div>
+          <strong id="hudLife">10</strong>
+        </div>
+      </div>
+      <div class="hud-divider hide-sm"></div>
+      <div class="hud-cell streak-cell hide-sm">
+        <span class="hud-label">连胜补给</span>
+        <strong id="hudStreak">0</strong>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <div class="credits-pill" title="点券：用于签约选手、购买赛场道具和刷新商店">
+        <span class="vp-coin"></span>
+        <strong id="hudGold">10</strong>
+        <small>点券</small>
+      </div>
+      <div class="finisher-select-wrap" title="切换击杀方触发的枪皮风终结特效">
+        <span class="finisher-dot" id="finisherDot"></span>
+        <select id="finisherSelect" aria-label="击杀终结特效"></select>
+      </div>
+      <button class="icon-btn" id="btnSound" title="音效开关">🔊</button>
+      <button class="hud-btn" id="btnCodex">选手图鉴</button>
+      <button class="hud-btn" id="btnGuide">战术指南</button>
+    </div>
+  </header>
+
+  <!-- 主体三栏布局 -->
+  <main class="board-layout">
+    <!-- 左栏：羁绊 & 对手侦察 -->
+    <aside class="left-col">
+      <section class="hud-panel synergy-panel">
+        <div class="panel-head">
+          <span class="panel-kicker">TACTICAL SYNERGY</span>
+          <h2>战术体系 / 羁绊</h2>
+        </div>
+        <div id="roleSynergies" class="role-synergies"></div>
+        <div class="team-chem-wrap">
+          <div class="sub-head">同队化学反应 <small>≥2 人同队激活</small></div>
+          <div id="teamChems" class="team-chems"><span class="empty-hint">上阵 2 名同队选手激活 +2 攻</span></div>
+        </div>
+      </section>
+
+      <section class="hud-panel scout-panel">
+        <div class="panel-head compact">
+          <div>
+            <span class="panel-kicker">OPPONENT INTEL</span>
+            <h2>对手侦察</h2>
+          </div>
+          <span class="scout-badge" id="scoutTier">R01</span>
+        </div>
+        <div class="scout-title" id="scoutName">侦察中…</div>
+        <div class="scout-sub" id="scoutTag">战术风格分析中</div>
+        <div class="scout-lineup" id="scoutLineup"></div>
+        <div class="scout-footer" id="scoutSummary"></div>
+      </section>
+    </aside>
+
+    <!-- 中栏：首发舞台、替补席、商店 -->
+    <section class="center-col">
+      <div class="phase-ribbon">
+        <div class="phase-left">
+          <span class="live-dot"></span>
+          <strong>BUY PHASE</strong>
+          <span class="phase-cn">备战阶段 · 排兵布阵</span>
+        </div>
+        <div class="phase-right">
+          <span id="tierUnlockLabel" class="tier-pill">商店等级 T1</span>
+          <span class="dir-hint">左侧优先接敌 <b>→</b></span>
+        </div>
+      </div>
+
+      <!-- 首发 5 人舞台 -->
+      <section class="stage-section">
+        <div class="section-bar">
+          <div class="sec-title"><span class="sec-tag">STARTING 5</span> 首发舞台</div>
+          <div class="sec-tools">
+            <span class="sec-hint" id="teamCountHint">0 / 5 已上阵</span>
+            <button class="mini-btn" id="btnAutoFill" title="自动将替补席选手补入空位并推荐站位">一键上阵 / 整理</button>
+          </div>
+        </div>
+        <div class="main-stage" id="teamStage">
+          <div class="stage-led-wall">
+            <div class="led-word">VALORANT CHAMPIONS TOUR</div>
+            <div class="led-sub">TACTICAL FIVE · PRO STAGE</div>
+          </div>
+          <div class="stage-floor-glow"></div>
+          <div class="slots-row team-slots" id="teamSlots"></div>
+          <div class="sell-dropzone" id="sellDropzone">
+            <span>⬇ 拖到此处出售选手</span>
+            <b id="sellDropHint">返还点券</b>
+          </div>
+        </div>
+      </section>
+
+      <!-- 替补席 -->
+      <section class="bench-section">
+        <div class="section-bar slim">
+          <div class="sec-title"><span class="sec-tag dim">BENCH</span> 替补席</div>
+          <span class="sec-hint">点击或拖拽互换位置 · 重复选手可合成升星</span>
+        </div>
+        <div class="bench-stage" id="benchStage">
+          <div class="slots-row bench-slots" id="benchSlots"></div>
+        </div>
+      </section>
+
+      <!-- 商店 -->
+      <section class="shop-section">
+        <div class="shop-header">
+          <div>
+            <span class="panel-kicker">SCOUTING & TRANSFER</span>
+            <h2>选手市场 <small>签约费统一 3 点券</small></h2>
+          </div>
+          <div class="shop-actions">
+            <button class="shop-btn lock-all-btn" id="btnLockAll" title="锁定所有商店栏位，下回合保留">🔒 锁定全部</button>
+            <button class="shop-btn reroll-btn" id="btnReroll" title="刷新未锁定的商店栏位（1 点券）">
+              <span class="refresh-ico">↻</span> 刷新商店 <span class="cost-mini"><i class="vp-coin small"></i>1</span>
+            </button>
+          </div>
+        </div>
+        <div class="shop-market-wrap">
+          <div class="shop-main">
+            <div class="shop-spotlight-bar"></div>
+            <div class="slots-row shop-slots" id="shopSlots"></div>
+          </div>
+          <div class="bonus-shop" id="bonusShop">
+            <div class="bonus-head" id="bonusHead">升星提前解锁</div>
+            <div class="bonus-slots" id="bonusSlots"></div>
+          </div>
+        </div>
+
+        <!-- 道具补给栏 -->
+        <div class="item-market">
+          <div class="item-market-head">
+            <span class="im-title"><i class="im-diamond"></i>赛场补给站</span>
+            <span class="im-hint" id="itemHint">点击道具后，再点击场上或替补席的选手进行装备</span>
+          </div>
+          <div class="item-offers" id="itemOffers"></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- 右栏：选中详情 & 操作日志 -->
+    <aside class="right-col">
+      <section class="hud-panel inspector-panel" id="inspectorPanel">
+        <!-- 由 JS 渲染选手详情 -->
+      </section>
+      <section class="hud-panel log-panel">
+        <div class="panel-head compact">
+          <h2>赛场记录</h2>
+          <span class="panel-kicker">LIVE FEED</span>
+        </div>
+        <ul class="event-log" id="eventLog"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <!-- 底部操作条 -->
+  <footer class="bottom-bar">
+    <div class="bb-status" id="bbStatus">
+      <span class="bb-tag">提示</span>
+      <span id="statusText">拖拽或点击选手调整站位；集齐同名选手即可合成升星！</span>
+    </div>
+    <div class="bb-actions">
+      <button class="ghost-action" id="btnRestartRun" title="放弃当前存档并重新开局">重开巡回赛</button>
+      <button class="ghost-action" id="btnSandboxFromRun" title="进入高经济沙盒表演赛">表演赛模式</button>
+      <button class="start-battle-btn" id="btnStartBattle">
+        <span class="btn-topline">READY · LOCK IN</span>
+        <span class="btn-main" id="startBtnMain">开始比赛 · ROUND 01</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- 开赛 / 模式选择首屏 -->
+  <div class="modal-backdrop landing-backdrop" id="landingModal">
+    <div class="landing-shell">
+      <div class="landing-left">
+        <div class="landing-badge"><span class="red-bar"></span> OFFICIAL PHOTO POSE · PRO CUTOUTS</div>
+        <h1 class="landing-title">
+          <span class="lt-red">VCT</span> 赛场自走棋
+        </h1>
+        <div class="landing-en">PRO ARENA <b>AUTO CLASH</b></div>
+        <p class="landing-desc">
+          60 位 VCT 热门选手，按 2026 真实职业水平分为六等，配备<strong>60 个专属技能与 17 组现实 5 人联动</strong>，以<strong>真实赛前摆拍原图抠图立绘</strong>登场。
+          决斗叠数值、烟位削对手、先锋强队友、哨位开局布防或死后翻盘；
+          带上耳机、叫出战术暂停，在霓虹灯舞台赢下 10 座胜场奖杯！
+        </p>
+
+        <div class="mode-buttons">
+          <button class="mode-btn primary" id="btnStartCampaign">
+            <span class="mode-tag">STANDARD RUN · 标准巡回赛</span>
+            <strong>开始巡回赛征途</strong>
+            <small>10 点券补给 · 10 胜夺冠 · 10 点赛点生命 · 按回合解锁高阶选手</small>
+          </button>
+          <button class="mode-btn" id="btnStartSandbox">
+            <span class="mode-tag">EXHIBITION · 全选手表演赛</span>
+            <strong>表演赛模式（全解锁沙盒）</strong>
+            <small>开局 35 点券 · T1–T6 全部解锁 · 想立刻玩康康/aspas 就选这个</small>
+          </button>
+        </div>
+
+        <div class="landing-finisher">
+          <div class="lf-title">选择你的枪皮风击杀终结特效 <small>（每次击杀时触发于击杀者下方）</small></div>
+          <div class="finisher-swatches" id="landingFinishers"></div>
+        </div>
+
+        <div class="landing-links">
+          <button class="text-btn" id="btnLandingCodex">浏览 60 位选手立绘、档位与羁绊图鉴 →</button>
+          <button class="text-btn" id="btnLandingGuide">查看详细规则与摆拍原图说明 →</button>
+        </div>
+        <div class="continue-save-wrap" id="continueSaveWrap" style="display:none">
+          <button class="continue-btn" id="btnContinueSave">继续上次存档（回合 <span id="saveRoundLabel">1</span>）</button>
+        </div>
+      </div>
+
+      <div class="landing-right">
+        <div class="hero-stage">
+          <div class="hero-led">CHAMPIONS</div>
+          <div class="hero-ring ring-1"></div>
+          <div class="hero-ring ring-2"></div>
+          <img class="hero-p hero-2" src="assets/players/aspas.png" alt="aspas" data-hero-p="aspas">
+          <img class="hero-p hero-1" src="assets/players/boaster.png" alt="Boaster" data-hero-p="boaster">
+          <img class="hero-p hero-main" src="assets/players/zmjjkk.png" alt="ZmjjKK" data-hero-p="zmjjkk">
+          <img class="hero-p hero-4" src="assets/players/nats.png" alt="nAts" data-hero-p="nats">
+          <img class="hero-p hero-5" src="assets/players/chronicle.png" alt="Chronicle" data-hero-p="chronicle">
+          <div class="hero-caption"><b>ZmjjKK</b> · 招牌「以下犯上」原图抠图立绘</div>
+          <canvas id="heroFxCanvas" width="900" height="600"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 战斗全屏舞台 -->
+  <div class="modal-backdrop battle-backdrop" id="battleModal" style="display:none">
+    <div class="battle-shell">
+      <div class="battle-topbar">
+        <div class="bt-team bt-left">
+          <span class="bt-side">DEFENDERS · 我方</span>
+          <strong id="btMyName">你的阵容</strong>
+          <span class="alive-count" id="btMyAlive">5</span>
+        </div>
+        <div class="bt-mid">
+          <div class="bt-round-label" id="btRoundLabel">ROUND 01 · 比赛开始</div>
+          <div class="bt-clock" id="btClock">00:00</div>
+        </div>
+        <div class="bt-team bt-right">
+          <span class="alive-count red" id="btEnemyAlive">5</span>
+          <strong id="btEnemyName">敌方阵容</strong>
+          <span class="bt-side red">ATTACKERS · 对手</span>
+        </div>
+      </div>
+
+      <div class="canvas-frame" id="canvasFrame">
+        <canvas id="battleCanvas" width="1280" height="620"></canvas>
+        <div class="battle-result-overlay" id="battleResult" style="display:none"></div>
+      </div>
+
+      <div class="battle-controls">
+        <div class="bc-left">
+          <button class="bc-btn" id="btnPauseBattle">⏸ 暂停</button>
+          <div class="speed-group">
+            <button class="speed-btn" data-speed="0.5">0.5x</button>
+            <button class="speed-btn active" data-speed="1">1x</button>
+            <button class="speed-btn" data-speed="2">2x</button>
+            <button class="speed-btn" data-speed="3">3x</button>
+          </div>
+          <button class="bc-btn" id="btnSkipBattle" title="立即模拟完本场战斗并查看结果">⚡ 快速结算</button>
+        </div>
+        <div class="bc-right">
+          <span class="bc-tip">击杀方下方将触发所选枪皮风终结特效 · 震屏与命中停顿已开启</span>
+          <button class="bc-btn" id="btnCloseResult" style="display:none">进入下一回合备战 →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图鉴弹窗 -->
+  <div class="modal-backdrop sub-modal" id="codexModal" style="display:none">
+    <div class="sub-shell wide">
+      <div class="sub-head-bar">
+        <div>
+          <span class="panel-kicker">PRO PLAYER ARCHIVE</span>
+          <h2>VCT 选手图鉴与摆拍原图档案</h2>
+        </div>
+        <div class="sub-head-actions">
+          <div class="codex-filters" id="codexFilters">
+            <button class="filter-chip active" data-role="all">全部 60</button>
+            <button class="filter-chip" data-role="grade6">一等 S</button>
+            <button class="filter-chip" data-role="grade5">二等 A</button>
+            <button class="filter-chip" data-role="grade4">三等 B</button>
+            <button class="filter-chip" data-role="grade3">四等 C</button>
+            <button class="filter-chip" data-role="grade2">五等 D</button>
+            <button class="filter-chip" data-role="grade1">六等 E</button>
+            <button class="filter-chip" data-role="duelist">决斗</button>
+            <button class="filter-chip" data-role="controller">控场</button>
+            <button class="filter-chip" data-role="initiator">先锋</button>
+            <button class="filter-chip" data-role="sentinel">哨位</button>
+          </div>
+          <button class="close-btn" data-close="codexModal">✕</button>
+        </div>
+      </div>
+      <div class="codex-grid" id="codexGrid"></div>
+      <div class="archive-note">
+        图片版权归属原摄影机构、赛事方与战队所有，本项目为非商业粉丝同人作品。立绘仅使用官方赛前媒体日影棚定妆摆拍或官方赛前定妆原图抠图，不使用比赛进行中的电脑前抓拍。
+      </div>
+    </div>
+  </div>
+
+  <!-- 战术指南 / 规则说明 -->
+  <div class="modal-backdrop sub-modal" id="guideModal" style="display:none">
+    <div class="sub-shell">
+      <div class="sub-head-bar">
+        <div>
+          <span class="panel-kicker">TACTICAL BRIEFING</span>
+          <h2>战术指南 · 怎么玩</h2>
+        </div>
+        <button class="close-btn" data-close="guideModal">✕</button>
+      </div>
+      <div class="guide-body">
+        <div class="guide-block">
+          <h3>01 · 核心循环与六等分级（每 3 回合解锁下一阶段）</h3>
+          <p><b>备战阶段</b>每回合发放 10 点券（未花完清零），3 点券签约选手、1 点券刷新商店，或购买耳机、战术暂停等赛场道具。首发最多 5 人、替补 5 人，准备就绪后点击<b>开始比赛</b>。</p>
+          <p>60 位选手按 <b>VALO2ASIA Awards 2026、Riot VCT 官方赛季奖项与博主分析</b> 的真实职业水平分为六等（每等 10 人）：<b>T1 六等(E, ×0.55) → T2 五等(D, ×0.70) → T3 四等(C, ×0.85) → T4 三等(B, ×1.00) → T5 二等(A, ×1.20) → T6 一等(S, ×1.45)</b>。<b>每经过 3 个回合</b>解锁下一阶段（R1–3 为 T1，R4–6 为 T2 … R16+ 为 T6），阶段越靠后基础身材与技能强度越高，前几阶段不要求先凑齐完整体系。表演赛模式开局全 6 阶段解锁。</p>
+        </div>
+        <div class="guide-block">
+          <h3>02 · 0★→2★→3★ 升星与「升星提前解锁」右侧两槽位</h3>
+          <ul>
+            <li><b>首次购买为 0★·Lv0</b>；再次购买同名选手升 1 级，<b>每次升级攻+1、血+1</b>；<b>0★升到 3 级 → 晋升 2★·Lv0</b>；<b>2★升到 4 级 → 晋升 3星（满级，不可再升）</b>。升星<b>只强化技能数值与特效</b>（各技能按自身机制设计额外强化）。</li>
+            <li><b>升星提前解锁：</b>每当完成一次升星，商店<b>右侧额外出现 2 个槽位</b>，提前刷出<b>下一阶段</b>的两名选手（例：第 1–3 回合 T1 阶段升星，右侧提前出现 T2 选手）。</li>
+            <li><b>冰冻占位：</b>这两个额外槽位若<b>未冰冻</b>，刷新或进入下回合会直接消失；若<b>已冰冻</b>，则保留下来并<b>占用一个原本的商店槽位</b>（此后按正常锁定栏位处理）。</li>
+            <li><b>站位即战术：</b>首发从左到右 1→5 号位，<b>攻击力高者先手</b>，最左侧优先接敌；「先攻」使本场首枪必先手，许多技能按<b>左侧 / 右侧相邻友方</b>触发，因此把谁放在康康、marteenn、splash 等人左侧非常关键。</li>
+            <li><b>出售与道具：</b>拖到出售区返还 2–4 点券；永久道具直接写入属性，战术暂停/技术暂停仅本场生效。</li>
+          </ul>
+        </div>
+        <div class="guide-block">
+          <h3>03 · 60 个专属技能 × 17 组 5 人现实联动（本作核心）</h3>
+          <p>每位选手的技能严格按《选手技能图鉴与联动手册》实装，强度随梯队单调递增：<b>先攻</b>（首枪必先手）、<b>标记 / 侦测</b>（把信息折算为全队额外伤害）、<b>减攻</b>、<b>哨戒</b>（占位嘲讽、最多 3 层护盾、阵亡触发亡语）、<b>残局触发</b>（仅剩 ≤2 人 / 仅剩自身）、<b>复制</b>（Chronicle 复制左侧相邻技能）、<b>额外攻击</b>（每轮每只最多 1 次）。</p>
+          <p><b>17 组 5 人联动：</b>PRX 2023 混沌王朝、PRX 2026 侦查推进、EDG 2024 冠军五核、EDG 2026 续约骨架、XLG 三哨暴力平推、TYL 2026 年度冠军、TYL 中坚补枪链、LOUD 两代冠军谱系、Vitality / FNC 三冠谱系、G2 / 美洲指挥链、韩国瞄准与兜底链、XLG / DRG 轮换防线、FNC 2026 指挥传承、冠军残局博物馆、BLG 冠军核心、南美火力与指挥补位、T1-T2 替补实验阵。同组上阵 <b>≥2 / ≥3 / ≥4 / 5 人</b>逐级激活攻血、技能强度、护盾加成，<b>集齐 5 人</b>触发全队先攻与组合技；T0 / T1 / T2 组合加成严格分级，低梯队组合不会反超高阶阵容。</p>
+          <p><b>联动示例：</b>EDG 2024 五核中 Smoggy 压低敌前排，nobody 与 S1Mon 喂康康先攻与加攻，CHICHOO 嘲讽并留哨戒，五人共同保证康康活着打完「回头望」反杀；XLG 三哨平推用破盾触发 Lysoar 反击与 happywei 反伤，把防守资源变成 Rarga / WsLeo 的推进燃料。</p>
+        </div>
+        <div class="guide-block">
+          <h3>04 · 胜负与终结特效</h3>
+          <p>率先拿到 <b>10 胜场奖杯</b>即夺得冠军；战队赛点生命（初始 10）归零则巡回赛结束。对决打平不扣血也不加胜场。连续获胜有额外 1 点券补给奖励。</p>
+          <p>每当一方选手死亡，<b>击杀者下方</b>会立即触发所选枪皮风格的终结特效：掠夺紫晶、离子脉冲、紫金狂潮、赤龙烈焰或全息故障，搭配击杀横幅、终结和弦音效与轻微屏幕震动。顶栏可随时切换特效。</p>
+        </div>
+        <div class="guide-block">
+          <h3>05 · 原图选片标准说明</h3>
+          <p>所有角色均为<strong>非卡片式的赛前摆拍人物抠图</strong>。康康采用 EDG 黑红经典队服、双手“以下犯上”手势的官方透明底影棚摆拍原图；其他选手采用 VLR 官方媒体日定妆抠图或官方赛前纯色影棚定妆原图精细抠图，坚决不使用坐在电脑前的比赛抓拍。图鉴中可查看每张照片的具体版本说明与来源链接。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 终局结算弹窗 -->
+  <div class="modal-backdrop sub-modal" id="runEndModal" style="display:none">
+    <div class="sub-shell run-end-shell" id="runEndContent"></div>
+  </div>
+
+  <!-- 轻提示 toast -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- 非模块脚本：支持双击 index.html 直接离线游玩 -->
+  <script src="js/data.js"></script>
+  <script src="js/skills.js"></script>
+  <script src="js/battle.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
